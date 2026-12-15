@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Alerta de Preços</title>
+  <meta name="theme-color" content="#257de0">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>💸 Alerta de Preços</h1>
+    <nav>
+      <button data-aba="lista" class="ativa">Lista</button>
+      <button data-aba="alertas">Alertas</button>
+      <button data-aba="ajustes">Ajustes</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="aba-lista">
+      <form id="form-novo" class="cartao">
+        <label for="novo-link">Cole o link de um produto</label>
+        <div class="linha">
+          <input id="novo-link" type="url" placeholder="https://www.kabum.com.br/produto/…" required>
+          <button type="submit">Adicionar</button>
+        </div>
+        <div class="linha pequena">
+          <label for="novo-grupo">Juntar com:</label>
+          <select id="novo-grupo"><option value="">— produto novo —</option></select>
+        </div>
+        <p class="dica">Para comparar lojas, adicione o mesmo produto de outra loja e escolha ele em "Juntar com".</p>
+      </form>
+      <div id="status-lojas" class="lojas-status"></div>
+      <div id="lista"></div>
+    </section>
+
+    <section id="aba-alertas" hidden>
+      <div id="alertas"></div>
+    </section>
+
+    <section id="aba-ajustes" hidden>
+      <form id="form-ajustes" class="cartao">
+        <h2>Conexão com o GitHub</h2>
+        <label>Usuário/repositório <input id="cfg-repo" value="cecinred/alerta-precos" required></label>
+        <label>Token de acesso <input id="cfg-token" type="password" autocomplete="off" required></label>
+        <p class="dica">O token fica salvo só neste aparelho. Veja no LEIAME como criar um.</p>
+        <button type="submit">Salvar</button>
+      </form>
+      <div class="cartao">
+        <h2>Notificações</h2>
+        <p id="push-status" class="dica">…</p>
+        <button id="btn-push">Ativar notificações neste aparelho</button>
+        <p class="dica">No iPhone, primeiro adicione o app à Tela de Início (Compartilhar → Adicionar à Tela de Início).</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detalhe"></dialog>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
