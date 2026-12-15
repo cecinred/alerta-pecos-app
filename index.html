@@ -15,6 +15,7 @@
     <h1>💸 Alerta de Preços</h1>
     <nav>
       <button data-aba="lista" class="ativa">Lista</button>
+      <button data-aba="montagens">Montagens</button>
       <button data-aba="alertas">Alertas</button>
       <button data-aba="ajustes">Ajustes</button>
     </nav>
@@ -36,6 +37,18 @@
       </form>
       <div id="status-lojas" class="lojas-status"></div>
       <div id="lista"></div>
+    </section>
+
+    <section id="aba-montagens" hidden>
+      <form id="form-montagem" class="cartao">
+        <label for="nova-montagem">Nova montagem</label>
+        <div class="linha">
+          <input id="nova-montagem" placeholder="Ex.: PC gamer 2027" required>
+          <button type="submit">Criar</button>
+        </div>
+        <p class="dica">Junte peças da sua lista e veja o preço total, sempre somando a loja mais barata de cada peça.</p>
+      </form>
+      <div id="montagens"></div>
     </section>
 
     <section id="aba-alertas" hidden>

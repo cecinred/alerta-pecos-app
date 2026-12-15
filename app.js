@@ -21,14 +21,17 @@ function aviso(txt, ms = 3500) {
   clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove('mostrar'), ms);
 }
 
-const estado = { produtos: [], resumo: {}, lojas: {} };
+const estado = { produtos: [], montagens: [], resumo: {}, lojas: {} };
+const CATEGORIAS = ['Processador', 'Placa-mãe', 'Memória RAM', 'Placa de vídeo', 'SSD / HD', 'Fonte', 'Gabinete', 'Cooler / Water cooler', 'Ventoinhas', 'Monitor', 'Periféricos', 'Outro'];
+const ordemCat = (c) => { const i = CATEGORIAS.indexOf(c); return i < 0 ? 99 : i; };
 
 // ---------- Abas ----------
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 function abrirAba(nome) {
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === nome));
-  for (const s of ['lista', 'alertas', 'ajustes']) $(`#aba-${s}`).hidden = s !== nome;
+  for (const s of ['lista', 'montagens', 'alertas', 'ajustes']) $(`#aba-${s}`).hidden = s !== nome;
   if (nome === 'alertas') carregarAlertas();
+  if (nome === 'montagens') desenharMontagens();
 }
 
 // ---------- Carregar e desenhar a lista ----------
@@ -39,9 +42,11 @@ async function carregar() {
       lerArquivo('produtos.json', { produtos: [] }), lerArquivo('resumo.json', { produtos: {} }), lerArquivo('lojas.json', {}),
     ]);
     estado.produtos = p.dados.produtos || [];
+    estado.montagens = p.dados.montagens || [];
     estado.resumo = r.dados.produtos || {};
     estado.lojas = l.dados || {};
     desenhar();
+    if (!$('#aba-montagens').hidden) desenharMontagens();
   } catch (e) { aviso(e.message, 6000); }
 }
 
@@ -67,6 +72,7 @@ function desenhar() {
     return `<article class="cartao produto" data-id="${p.id}" tabindex="0">
       ${r.imagem ? `<img src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="sem-img">🖥️</div>'}
       <div>
+        ${p.categoria ? `<span class="categoria">${esc(p.categoria)}</span>` : ''}
         <h3>${esc(nomeDe(p))}${p.pausado ? ' (pausado)' : ''}</h3>
         ${r.melhor ? `<div class="preco">${brl(r.melhor.preco)}</div><div class="loja-min">mais barato na ${esc(nomeLoja(r.melhor.loja))}</div>` : `<div class="loja-min">${r.atualizadoEm ? 'Sem preço válido no momento' : 'Aguardando a primeira checagem…'}</div>`}
         ${nivel ? `<div class="selo ${nivel}">${NIVEL[nivel]}${r.menorDoPeriodo ? ' · menor dos 90 dias' : ''}</div>` : ''}
@@ -145,8 +151,15 @@ async function abrirDetalhe(id) {
     <div class="grafico" id="graf"></div>
     <table class="tabela"><thead><tr><th>Loja</th><th class="num">Preço à vista</th><th></th></tr></thead><tbody>${linhas}</tbody></table>
     <label>Nome <input id="det-nome" value="${esc(p.nome || reg.nomeSugerido || '')}"></label>
+    <label>Categoria <select id="det-cat" style="display:block;width:100%;margin-top:4px">
+      <option value="">—</option>${CATEGORIAS.map((c) => `<option ${p.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <div class="linha" style="margin-top:8px">
+      <select id="det-montagem"><option value="">Adicionar à montagem…</option>
+        ${estado.montagens.map((m) => `<option value="${m.id}" ${m.itens.some((i) => i.produtoId === id) ? 'disabled' : ''}>${esc(m.nome)}${m.itens.some((i) => i.produtoId === id) ? ' (já está)' : ''}</option>`).join('')}</select>
+      <button id="det-add-montagem" class="secundario">Adicionar</button>
+    </div>
     <div class="acoes">
-      <button id="det-salvar">Salvar nome</button>
+      <button id="det-salvar">Salvar</button>
       <button id="det-checar" class="secundario">🔄 Atualizar agora</button>
       <button id="det-pausar" class="secundario">${p.pausado ? '▶️ Voltar a checar' : '⏸️ Pausar'}</button>
       <button id="det-apagar" class="perigo">Apagar produto</button>
@@ -160,12 +173,25 @@ async function abrirDetalhe(id) {
   const mudarProduto = async (fn, msg) => {
     await alterarArquivo('produtos.json', { produtos: [] }, (d) => { const x = d.produtos.find((q) => q.id === id); if (x) fn(x, d); return d; }, msg);
   };
-  $('#det-salvar', dlg).onclick = async () => { await mudarProduto((x) => { x.nome = $('#det-nome', dlg).value.trim(); }, 'Renomeia produto'); aviso('Nome salvo.'); dlg.close(); carregar(); };
+  $('#det-salvar', dlg).onclick = async () => {
+    await mudarProduto((x) => { x.nome = $('#det-nome', dlg).value.trim(); x.categoria = $('#det-cat', dlg).value || undefined; }, 'Edita produto');
+    aviso('Salvo.'); dlg.close(); carregar();
+  };
+  $('#det-add-montagem', dlg).onclick = async () => {
+    const mid = $('#det-montagem', dlg).value;
+    if (!mid) return aviso('Escolha uma montagem (crie na aba Montagens).');
+    await mudarMontagem(mid, (m) => { if (!m.itens.some((i) => i.produtoId === id)) m.itens.push({ produtoId: id, qtd: 1 }); });
+    aviso('Adicionado à montagem.'); dlg.close(); carregar();
+  };
   $('#det-checar', dlg).onclick = async () => { try { await checarAgora(id); aviso('Pedido enviado! Em uns 2 minutos o preço atualiza.'); } catch (e) { aviso(e.message); } };
   $('#det-pausar', dlg).onclick = async () => { await mudarProduto((x) => { x.pausado = !x.pausado; }, 'Pausa/retoma produto'); dlg.close(); carregar(); };
   $('#det-apagar', dlg).onclick = async () => {
     if (!confirm('Apagar este produto e parar de acompanhar?')) return;
-    await alterarArquivo('produtos.json', { produtos: [] }, (d) => { d.produtos = d.produtos.filter((q) => q.id !== id); return d; }, 'Apaga produto');
+    await alterarArquivo('produtos.json', { produtos: [] }, (d) => {
+      d.produtos = d.produtos.filter((q) => q.id !== id);
+      for (const m of d.montagens || []) m.itens = m.itens.filter((i) => i.produtoId !== id);
+      return d;
+    }, 'Apaga produto');
     dlg.close(); carregar();
   };
   dlg.querySelectorAll('[data-remover]').forEach((b) => b.onclick = async () => {
@@ -176,6 +202,162 @@ async function abrirDetalhe(id) {
   });
 }
 const lojaDoHost = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+
+// ---------- Montagens (tipo "Monte seu PC") ----------
+async function mudarMontagem(mid, fn, msg = 'Edita montagem') {
+  await alterarArquivo('produtos.json', { produtos: [] }, (d) => {
+    const m = (d.montagens || []).find((x) => x.id === mid);
+    if (m) fn(m, d);
+    return d;
+  }, msg);
+}
+
+/** Calcula o total de uma montagem com a loja mais barata de cada peça, e quanto daria comprando tudo numa loja só. */
+function calcularMontagem(m) {
+  const itens = m.itens.map((i) => {
+    const p = estado.produtos.find((x) => x.id === i.produtoId);
+    const r = estado.resumo[i.produtoId] || {};
+    return { ...i, produto: p, resumo: r, preco: r.melhor?.preco ?? null };
+  }).filter((i) => i.produto).sort((a, b) => ordemCat(a.produto.categoria) - ordemCat(b.produto.categoria));
+  const total = itens.reduce((s, i) => s + (i.preco || 0) * i.qtd, 0);
+  const semPreco = itens.filter((i) => !i.preco).length;
+  // Totais por loja (só quando a loja tem todas as peças com preço válido).
+  const lojas = new Set(itens.flatMap((i) => (i.resumo.links || []).map((l) => l.loja)));
+  const porLoja = [];
+  for (const loja of lojas) {
+    let soma = 0, ok = true;
+    for (const i of itens) {
+      const ls = (i.resumo.links || []).filter((l) => l.loja === loja && l.preco && l.confiavel && l.disponivel);
+      if (!ls.length) { ok = false; break; }
+      soma += Math.min(...ls.map((l) => l.preco)) * i.qtd;
+    }
+    if (ok && itens.length) porLoja.push({ loja, soma });
+  }
+  porLoja.sort((a, b) => a.soma - b.soma);
+  return { itens, total, semPreco, porLoja };
+}
+
+function desenharMontagens() {
+  const el = $('#montagens');
+  if (!estado.montagens.length) { el.innerHTML = '<p class="vazio">Nenhuma montagem ainda. Crie uma acima e adicione peças pela tela de cada produto (ou por aqui).</p>'; return; }
+  el.innerHTML = estado.montagens.map((m) => {
+    const c = calcularMontagem(m);
+    return `<article class="cartao" data-montagem="${m.id}" tabindex="0" style="cursor:pointer">
+      <h3 style="margin:0 0 4px">${esc(m.nome)}</h3>
+      <div class="montagem-total">${brl(c.total)}</div>
+      <div class="loja-min">${c.itens.length} peça(s)${c.semPreco ? ` · ${c.semPreco} sem preço ainda` : ''}</div>
+      ${c.porLoja[0] ? `<p class="resumo-lojas">Tudo numa loja só: ${esc(nomeLoja(c.porLoja[0].loja))} ${brl(c.porLoja[0].soma)}</p>` : ''}
+    </article>`;
+  }).join('');
+  el.querySelectorAll('[data-montagem]').forEach((a) => {
+    a.addEventListener('click', () => abrirMontagem(a.dataset.montagem));
+    a.addEventListener('keydown', (e) => e.key === 'Enter' && abrirMontagem(a.dataset.montagem));
+  });
+}
+
+$('#form-montagem').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const nome = $('#nova-montagem').value.trim();
+  if (!nome) return;
+  ev.submitter.disabled = true;
+  try {
+    await alterarArquivo('produtos.json', { produtos: [] }, (d) => {
+      (d.montagens ||= []).push({ id: novoId(), nome, criadoEm: new Date().toISOString(), itens: [] });
+      return d;
+    }, 'Cria montagem');
+    $('#nova-montagem').value = '';
+    await carregar();
+  } catch (e) { aviso(e.message); }
+  finally { ev.submitter.disabled = false; }
+});
+
+/** Soma o histórico do menor preço de cada peça (só nos momentos em que todas têm preço). */
+function historicoTotal(hists, qtds) {
+  const tempos = [...new Set(hists.flatMap((h) => h.map(([t]) => t)))].sort();
+  const idx = hists.map(() => -1);
+  const serie = [];
+  for (const t of tempos) {
+    let soma = 0, ok = true;
+    hists.forEach((h, k) => {
+      while (idx[k] + 1 < h.length && h[idx[k] + 1][0] <= t) idx[k]++;
+      if (idx[k] < 0) ok = false; else soma += h[idx[k]][1] * qtds[k];
+    });
+    if (ok) serie.push([t, Math.round(soma * 100) / 100]);
+  }
+  return serie;
+}
+
+async function abrirMontagem(mid) {
+  const m = estado.montagens.find((x) => x.id === mid);
+  if (!m) return;
+  const dlg = $('#detalhe');
+  const c = calcularMontagem(m);
+  const foraDaMontagem = estado.produtos.filter((p) => !m.itens.some((i) => i.produtoId === p.id));
+  dlg.innerHTML = `
+    <form method="dialog" style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+      <h2 style="margin:0">${esc(m.nome)}</h2><button class="secundario" aria-label="Fechar">✕</button>
+    </form>
+    <div class="montagem-total" style="margin-top:6px">${brl(c.total)}</div>
+    <div class="loja-min">somando a loja mais barata de cada peça${c.semPreco ? ` · ${c.semPreco} peça(s) ainda sem preço` : ''}</div>
+    ${c.porLoja.length ? `<p class="resumo-lojas">Comprando tudo numa loja só: ${c.porLoja.map((x) => `${esc(nomeLoja(x.loja))} ${brl(x.soma)}`).join(' · ')}</p>` : ''}
+    <div class="grafico" id="graf-montagem"><p class="dica">Carregando histórico…</p></div>
+    <table class="tabela">
+      <thead><tr><th>Peça</th><th>Qtd</th><th class="num">Preço</th><th></th></tr></thead>
+      <tbody>${c.itens.map((i) => `<tr>
+        <td>${i.produto.categoria ? `<span class="categoria">${esc(i.produto.categoria)}</span>` : ''}<a href="#" data-produto="${i.produtoId}">${esc(nomeDe(i.produto))}</a>
+          <span class="obs">${i.resumo.melhor ? `na ${esc(nomeLoja(i.resumo.melhor.loja))}` : 'sem preço ainda'}${i.resumo.nivel && NIVEL[i.resumo.nivel] ? ` · ${NIVEL[i.resumo.nivel]}` : ''}</span></td>
+        <td><input type="number" min="1" max="16" value="${i.qtd}" data-qtd="${i.produtoId}" aria-label="Quantidade"></td>
+        <td class="num">${brl(i.preco != null ? i.preco * i.qtd : null)}</td>
+        <td><button class="perigo" data-tirar="${i.produtoId}" aria-label="Tirar da montagem">✕</button></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="2">Total</td><td class="num">${brl(c.total)}</td><td></td></tr></tfoot>
+    </table>
+    ${foraDaMontagem.length ? `<div class="linha"><select id="mont-add"><option value="">Adicionar peça da lista…</option>
+      ${foraDaMontagem.map((p) => `<option value="${p.id}">${esc((p.categoria ? p.categoria + ' · ' : '') + nomeDe(p)).slice(0, 80)}</option>`).join('')}</select>
+      <button id="mont-add-btn" class="secundario">Adicionar</button></div>` : '<p class="dica">Para adicionar mais peças, cole os links na aba Lista primeiro.</p>'}
+    <div class="acoes">
+      <button id="mont-renomear" class="secundario">Renomear</button>
+      <button id="mont-apagar" class="perigo">Apagar montagem</button>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+
+  const recarregar = async () => { await carregar(); abrirMontagem(mid); };
+  dlg.querySelectorAll('[data-produto]').forEach((a) => a.onclick = (e) => { e.preventDefault(); abrirDetalhe(a.dataset.produto); });
+  dlg.querySelectorAll('[data-qtd]').forEach((inp) => inp.onchange = async () => {
+    const q = Math.max(1, Math.min(16, parseInt(inp.value, 10) || 1));
+    await mudarMontagem(mid, (mm) => { const it = mm.itens.find((i) => i.produtoId === inp.dataset.qtd); if (it) it.qtd = q; });
+    recarregar();
+  });
+  dlg.querySelectorAll('[data-tirar]').forEach((b) => b.onclick = async () => {
+    await mudarMontagem(mid, (mm) => { mm.itens = mm.itens.filter((i) => i.produtoId !== b.dataset.tirar); });
+    recarregar();
+  });
+  const addBtn = $('#mont-add-btn', dlg);
+  if (addBtn) addBtn.onclick = async () => {
+    const pid = $('#mont-add', dlg).value;
+    if (!pid) return;
+    await mudarMontagem(mid, (mm) => { if (!mm.itens.some((i) => i.produtoId === pid)) mm.itens.push({ produtoId: pid, qtd: 1 }); });
+    recarregar();
+  };
+  $('#mont-renomear', dlg).onclick = async () => {
+    const nome = prompt('Novo nome da montagem:', m.nome);
+    if (!nome?.trim()) return;
+    await mudarMontagem(mid, (mm) => { mm.nome = nome.trim(); });
+    recarregar();
+  };
+  $('#mont-apagar', dlg).onclick = async () => {
+    if (!confirm('Apagar esta montagem? (As peças continuam na sua lista.)')) return;
+    await alterarArquivo('produtos.json', { produtos: [] }, (d) => { d.montagens = (d.montagens || []).filter((x) => x.id !== mid); return d; }, 'Apaga montagem');
+    dlg.close(); carregar();
+  };
+
+  // Histórico do total
+  try {
+    const regs = await Promise.all(c.itens.map((i) => lerArquivo(`precos/${i.produtoId}.json`, {}).then((r) => r.dados?.melhorHistorico || [])));
+    const serie = historicoTotal(regs, c.itens.map((i) => i.qtd));
+    const el = $('#graf-montagem', dlg);
+    if (el) desenharGrafico(el, serie, null, 'Histórico do preço total');
+  } catch { /* sem histórico */ }
+}
 
 // ---------- Alertas ----------
 async function carregarAlertas() {

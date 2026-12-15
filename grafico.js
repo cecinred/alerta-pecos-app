@@ -2,7 +2,7 @@
 const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataCurta = (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
-export function desenharGrafico(el, historico, media) {
+export function desenharGrafico(el, historico, media, rotulo = 'Histórico do menor preço') {
   el.innerHTML = '';
   const pts = (historico || []).map(([t, p]) => ({ t: new Date(t), p })).filter((x) => x.p);
   if (pts.length < 2) { el.innerHTML = '<p class="dica">O gráfico aparece depois de algumas checagens.</p>'; return; }
@@ -25,7 +25,7 @@ export function desenharGrafico(el, historico, media) {
   const ticksX = [0, 1, 2, 3].map((i) => new Date(t0 + ((t1 - t0) * i) / 3));
   const NS = 'http://www.w3.org/2000/svg';
   el.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico do menor preço">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${rotulo}">
       <g class="grade">${ticksY.map((v) => `<line x1="${m.e}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}"/>`).join('')}</g>
       <g class="eixo">
         ${ticksY.map((v) => `<text x="${m.e - 6}" y="${y(v) + 4}" text-anchor="end">${brl(v).replace(/,\d\d$/, '')}</text>`).join('')}
