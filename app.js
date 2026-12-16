@@ -23,7 +23,6 @@ function aviso(txt, ms = 3500) {
 
 const estado = { produtos: [], montagens: [], resumo: {}, lojas: {} };
 const CATEGORIAS = ['Processador', 'Placa-mãe', 'Memória RAM', 'Placa de vídeo', 'SSD / HD', 'Fonte', 'Gabinete', 'Cooler / Water cooler', 'Ventoinhas', 'Monitor', 'Periféricos', 'Outro'];
-const ICONE_CAT = { 'Processador': '🧠', 'Placa-mãe': '🧩', 'Memória RAM': '💾', 'Placa de vídeo': '🎮', 'SSD / HD': '💿', 'Fonte': '🔌', 'Gabinete': '🖥️', 'Cooler / Water cooler': '❄️', 'Ventoinhas': '🌀', 'Monitor': '📺', 'Periféricos': '🖱️', 'Outro': '📦' };
 const ordemCat = (c) => { const i = CATEGORIAS.indexOf(c); return i < 0 ? 99 : i; };
 
 // ---------- Abas ----------
@@ -59,21 +58,21 @@ function desenhar() {
     estado.produtos.map((p) => `<option value="${p.id}">${esc(nomeDe(p)).slice(0, 60)}</option>`).join('');
 
   $('#status-lojas').innerHTML = Object.entries(estado.lojas).map(([id, e]) =>
-    `<span title="${e.modo === 'pc' ? 'A nuvem foi bloqueada; checando pelo PC. A nuvem tenta de novo sozinha.' : 'Checando pela nuvem'}">${esc(nomeLoja(id))}: ${e.modo === 'pc' ? '💻 PC' : '☁️ nuvem'}</span>`).join('');
+    `<span title="${e.modo === 'pc' ? 'A nuvem foi bloqueada; checando pelo PC. A nuvem tenta de novo sozinha.' : 'Checando pela nuvem'}">${esc(nomeLoja(id))}: ${e.modo === 'pc' ? 'PC' : 'nuvem'}</span>`).join('');
 
   const lista = $('#lista');
-  if (!estado.produtos.length) { lista.innerHTML = '<p class="vazio">Nenhum produto ainda. Cole um link acima. 🙂</p>'; return; }
+  if (!estado.produtos.length) { lista.innerHTML = '<p class="vazio">Nenhum produto ainda. Cole um link acima.</p>'; return; }
   const ordem = { abaixo: 0, media: 1, novo: 2, acima: 3, 'sem-preco': 4 };
   const prods = [...estado.produtos].sort((a, b) =>
     (ordem[estado.resumo[a.id]?.nivel] ?? 5) - (ordem[estado.resumo[b.id]?.nivel] ?? 5));
   lista.innerHTML = prods.map((p) => {
     const r = estado.resumo[p.id] || {};
     const nivel = r.nivel || (r.melhor ? 'novo' : null);
-    const lojas = (r.links || []).map((l) => `${esc(nomeLoja(l.loja))} ${l.preco ? brl(l.preco) : estado.lojas[l.loja]?.modo === 'pc' ? '💻 aguardando PC' : (l.erro ? '⚠️' : '…')}${l.confiavel === false ? ' 🚫' : ''}`).join(' · ');
+    const lojas = (r.links || []).map((l) => `${esc(nomeLoja(l.loja))} ${l.preco ? brl(l.preco) : estado.lojas[l.loja]?.modo === 'pc' ? 'aguardando PC' : (l.erro ? 'erro' : '…')}${l.confiavel === false ? ' (não confiável)' : ''}`).join(' · ');
     return `<article class="cartao produto" data-id="${p.id}" tabindex="0">
-      ${r.imagem ? `<img src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="sem-img">${ICONE_CAT[p.categoria] || '🖥️'}</div>`}
+      ${r.imagem ? `<img src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="sem-img">sem foto</div>'}
       <div>
-        ${p.categoria ? `<span class="categoria">${ICONE_CAT[p.categoria] || ''} ${esc(p.categoria)}</span>` : ''}
+        ${p.categoria ? `<span class="categoria">${esc(p.categoria)}</span>` : ''}
         <h3>${esc(nomeDe(p))}${p.pausado ? ' (pausado)' : ''}</h3>
         ${r.melhor ? `<div class="preco">${brl(r.melhor.preco)}</div><div class="loja-min">mais barato na ${esc(nomeLoja(r.melhor.loja))}</div>` : `<div class="loja-min">${r.atualizadoEm ? 'Sem preço válido no momento' : 'Aguardando a primeira checagem…'}</div>`}
         ${nivel ? `<div class="selo ${nivel}">${NIVEL[nivel]}${r.menorDoPeriodo ? ' · menor dos 90 dias' : ''}</div>` : ''}
@@ -130,21 +129,21 @@ async function abrirDetalhe(id) {
     const l = reg.links?.[url] || {};
     const melhor = reg.melhor?.url === url;
     const obs = [];
-    if (l.confiavel === false) obs.push('🚫 ' + (l.motivo || 'vendedor não confiável'));
+    if (l.confiavel === false) obs.push('não conta: ' + (l.motivo || 'vendedor não confiável'));
     if (l.disponivel === false) obs.push('sem estoque');
     if (l.lojaOficial) obs.push('loja oficial');
     if (l.reputacao) obs.push(l.reputacao);
     if (l.vendedor && !['Kabum', 'Pichau'].includes(l.vendedor)) obs.push('vendido por ' + l.vendedor);
-    if (l.erro) obs.push(estado.lojas[l.loja]?.modo === 'pc' ? '💻 a loja bloqueou a nuvem; quem lê agora é o seu PC' : '⚠️ ' + l.erro);
+    if (l.erro) obs.push(estado.lojas[l.loja]?.modo === 'pc' ? 'a loja bloqueou a nuvem; quem lê agora é o seu PC' : 'erro: ' + l.erro);
     obs.push(`checado ${quandoFoi(l.ultimaLeitura || l.ultimaTentativa)}${l.origem === 'pc' ? ' pelo PC' : ''}`);
     return `<tr class="${melhor ? 'melhor' : ''}">
-      <td><a href="${esc(url)}" target="_blank" rel="noopener">${esc(nomeLoja(l.loja || lojaDoHost(url)))}</a>${melhor ? ' ⭐' : ''}<span class="obs">${esc(obs.join(' · '))}</span></td>
+      <td><a href="${esc(url)}" target="_blank" rel="noopener">${esc(nomeLoja(l.loja || lojaDoHost(url)))}</a>${melhor ? ' <b class="tag">mais barato</b>' : ''}<span class="obs">${esc(obs.join(' · '))}</span></td>
       <td class="num">${brl(l.preco)}${l.precoParcelado ? `<span class="obs">${brl(l.precoParcelado)} a prazo</span>` : ''}</td>
-      <td><button class="perigo" data-remover="${esc(url)}" aria-label="Remover link">✕</button></td></tr>`;
+      <td><button class="perigo" data-remover="${esc(url)}" aria-label="Remover link">×</button></td></tr>`;
   }).join('');
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>🖥️ ${esc(nomeDe(p))}</h2><button aria-label="Fechar">×</button>
+      <h2>${esc(nomeDe(p))}</h2><button aria-label="Fechar">×</button>
     </form>
     ${reg.melhor ? `<p style="margin:8px 0 0"><span class="preco">${brl(reg.melhor.preco)}</span> na ${esc(nomeLoja(reg.melhor.loja))}<br>
       ${c.nivel ? `<span class="selo ${c.nivel}">${NIVEL[c.nivel]}</span>` : ''}
@@ -161,8 +160,8 @@ async function abrirDetalhe(id) {
     </div>
     <div class="acoes">
       <button id="det-salvar">Salvar</button>
-      <button id="det-checar" class="secundario">🔄 Atualizar agora</button>
-      <button id="det-pausar" class="secundario">${p.pausado ? '▶️ Voltar a checar' : '⏸️ Pausar'}</button>
+      <button id="det-checar" class="secundario">Atualizar agora</button>
+      <button id="det-pausar" class="secundario">${p.pausado ? 'Voltar a checar' : 'Pausar'}</button>
       <button id="det-apagar" class="perigo">Apagar produto</button>
     </div>
     <details><summary class="dica">Ver histórico em tabela</summary>
@@ -244,7 +243,7 @@ function desenharMontagens() {
   el.innerHTML = estado.montagens.map((m) => {
     const c = calcularMontagem(m);
     return `<article class="cartao" data-montagem="${m.id}" tabindex="0" style="cursor:pointer">
-      <h3 style="margin:0 24px 4px 0">💾 ${esc(m.nome)}</h3>
+      <h3 style="margin:0 24px 4px 0">${esc(m.nome)}</h3>
       <div class="montagem-total">${brl(c.total)}</div>
       <div class="loja-min">${c.itens.length} peça(s)${c.semPreco ? ` · ${c.semPreco} sem preço ainda` : ''}</div>
       ${c.porLoja[0] ? `<p class="resumo-lojas">Tudo numa loja só: ${esc(nomeLoja(c.porLoja[0].loja))} ${brl(c.porLoja[0].soma)}</p>` : ''}
@@ -296,7 +295,7 @@ async function abrirMontagem(mid) {
   const foraDaMontagem = estado.produtos.filter((p) => !m.itens.some((i) => i.produtoId === p.id));
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>💾 ${esc(m.nome)}</h2><button aria-label="Fechar">×</button>
+      <h2>${esc(m.nome)}</h2><button aria-label="Fechar">×</button>
     </form>
     <div class="montagem-total" style="margin:12px 12px 0">${brl(c.total)}</div>
     <div class="loja-min" style="margin:0 12px">somando a loja mais barata de cada peça${c.semPreco ? ` · ${c.semPreco} peça(s) ainda sem preço` : ''}</div>
@@ -305,11 +304,11 @@ async function abrirMontagem(mid) {
     <table class="tabela">
       <thead><tr><th>Peça</th><th>Qtd</th><th class="num">Preço</th><th></th></tr></thead>
       <tbody>${c.itens.map((i) => `<tr>
-        <td>${i.produto.categoria ? `<span class="categoria">${ICONE_CAT[i.produto.categoria] || ''} ${esc(i.produto.categoria)}</span>` : ''}<a href="#" data-produto="${i.produtoId}">${esc(nomeDe(i.produto))}</a>
+        <td>${i.produto.categoria ? `<span class="categoria">${esc(i.produto.categoria)}</span>` : ''}<a href="#" data-produto="${i.produtoId}">${esc(nomeDe(i.produto))}</a>
           <span class="obs">${i.resumo.melhor ? `na ${esc(nomeLoja(i.resumo.melhor.loja))}` : 'sem preço ainda'}${i.resumo.nivel && NIVEL[i.resumo.nivel] ? ` · ${NIVEL[i.resumo.nivel]}` : ''}</span></td>
         <td><input type="number" min="1" max="16" value="${i.qtd}" data-qtd="${i.produtoId}" aria-label="Quantidade"></td>
         <td class="num">${brl(i.preco != null ? i.preco * i.qtd : null)}</td>
-        <td><button class="perigo" data-tirar="${i.produtoId}" aria-label="Tirar da montagem">✕</button></td></tr>`).join('')}</tbody>
+        <td><button class="perigo" data-tirar="${i.produtoId}" aria-label="Tirar da montagem">×</button></td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="2">Total</td><td class="num">${brl(c.total)}</td><td></td></tr></tfoot>
     </table>
     ${foraDaMontagem.length ? `<div class="linha" style="margin:0 12px"><select id="mont-add"><option value="">Adicionar peça da lista…</option>
@@ -379,7 +378,7 @@ $('#cfg-token').value = config().token;
 $('#form-ajustes').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   salvarConfig($('#cfg-repo').value, $('#cfg-token').value);
-  try { await lerArquivo('produtos.json', {}); aviso('Conectado! ✅'); abrirAba('lista'); carregar(); }
+  try { await lerArquivo('produtos.json', {}); aviso('Conectado!'); abrirAba('lista'); carregar(); }
   catch (e) { aviso('Não conectou: ' + e.message, 6000); }
 });
 
@@ -393,7 +392,7 @@ async function statusPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) { el.textContent = 'Este navegador não aceita notificações de app.'; $('#btn-push').disabled = true; return; }
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
-  el.textContent = sub ? 'Notificações ativadas neste aparelho ✅' : 'Notificações desligadas neste aparelho.';
+  el.textContent = sub ? 'Notificações ativadas neste aparelho.' : 'Notificações desligadas neste aparelho.';
   $('#btn-push').textContent = sub ? 'Enviar teste de novo cadastro' : 'Ativar notificações neste aparelho';
 }
 $('#btn-push').addEventListener('click', async () => {

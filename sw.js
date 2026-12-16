@@ -1,5 +1,5 @@
 // Service worker: deixa o app abrir offline e mostra as notificações de queda de preço.
-const CACHE = 'alerta-precos-v3';
+const CACHE = 'alerta-precos-v4';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'app.js', 'github.js', 'grafico.js', 'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS))); self.skipWaiting(); });
