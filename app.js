@@ -23,6 +23,7 @@ function aviso(txt, ms = 3500) {
 
 const estado = { produtos: [], montagens: [], resumo: {}, lojas: {} };
 const CATEGORIAS = ['Processador', 'Placa-mãe', 'Memória RAM', 'Placa de vídeo', 'SSD / HD', 'Fonte', 'Gabinete', 'Cooler / Water cooler', 'Ventoinhas', 'Monitor', 'Periféricos', 'Outro'];
+const ICONE_CAT = { 'Processador': '🧠', 'Placa-mãe': '🧩', 'Memória RAM': '💾', 'Placa de vídeo': '🎮', 'SSD / HD': '💿', 'Fonte': '🔌', 'Gabinete': '🖥️', 'Cooler / Water cooler': '❄️', 'Ventoinhas': '🌀', 'Monitor': '📺', 'Periféricos': '🖱️', 'Outro': '📦' };
 const ordemCat = (c) => { const i = CATEGORIAS.indexOf(c); return i < 0 ? 99 : i; };
 
 // ---------- Abas ----------
@@ -68,11 +69,11 @@ function desenhar() {
   lista.innerHTML = prods.map((p) => {
     const r = estado.resumo[p.id] || {};
     const nivel = r.nivel || (r.melhor ? 'novo' : null);
-    const lojas = (r.links || []).map((l) => `${esc(nomeLoja(l.loja))} ${l.preco ? brl(l.preco) : (l.erro ? '⚠️' : '…')}${l.confiavel === false ? ' 🚫' : ''}`).join(' · ');
+    const lojas = (r.links || []).map((l) => `${esc(nomeLoja(l.loja))} ${l.preco ? brl(l.preco) : estado.lojas[l.loja]?.modo === 'pc' ? '💻 aguardando PC' : (l.erro ? '⚠️' : '…')}${l.confiavel === false ? ' 🚫' : ''}`).join(' · ');
     return `<article class="cartao produto" data-id="${p.id}" tabindex="0">
-      ${r.imagem ? `<img src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="sem-img">🖥️</div>'}
+      ${r.imagem ? `<img src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="sem-img">${ICONE_CAT[p.categoria] || '🖥️'}</div>`}
       <div>
-        ${p.categoria ? `<span class="categoria">${esc(p.categoria)}</span>` : ''}
+        ${p.categoria ? `<span class="categoria">${ICONE_CAT[p.categoria] || ''} ${esc(p.categoria)}</span>` : ''}
         <h3>${esc(nomeDe(p))}${p.pausado ? ' (pausado)' : ''}</h3>
         ${r.melhor ? `<div class="preco">${brl(r.melhor.preco)}</div><div class="loja-min">mais barato na ${esc(nomeLoja(r.melhor.loja))}</div>` : `<div class="loja-min">${r.atualizadoEm ? 'Sem preço válido no momento' : 'Aguardando a primeira checagem…'}</div>`}
         ${nivel ? `<div class="selo ${nivel}">${NIVEL[nivel]}${r.menorDoPeriodo ? ' · menor dos 90 dias' : ''}</div>` : ''}
@@ -134,7 +135,7 @@ async function abrirDetalhe(id) {
     if (l.lojaOficial) obs.push('loja oficial');
     if (l.reputacao) obs.push(l.reputacao);
     if (l.vendedor && !['Kabum', 'Pichau'].includes(l.vendedor)) obs.push('vendido por ' + l.vendedor);
-    if (l.erro) obs.push('⚠️ ' + l.erro);
+    if (l.erro) obs.push(estado.lojas[l.loja]?.modo === 'pc' ? '💻 a loja bloqueou a nuvem; quem lê agora é o seu PC' : '⚠️ ' + l.erro);
     obs.push(`checado ${quandoFoi(l.ultimaLeitura || l.ultimaTentativa)}${l.origem === 'pc' ? ' pelo PC' : ''}`);
     return `<tr class="${melhor ? 'melhor' : ''}">
       <td><a href="${esc(url)}" target="_blank" rel="noopener">${esc(nomeLoja(l.loja || lojaDoHost(url)))}</a>${melhor ? ' ⭐' : ''}<span class="obs">${esc(obs.join(' · '))}</span></td>
@@ -142,8 +143,8 @@ async function abrirDetalhe(id) {
       <td><button class="perigo" data-remover="${esc(url)}" aria-label="Remover link">✕</button></td></tr>`;
   }).join('');
   dlg.innerHTML = `
-    <form method="dialog" style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-      <h2 style="margin:0">${esc(nomeDe(p))}</h2><button class="secundario" aria-label="Fechar">✕</button>
+    <form method="dialog">
+      <h2>🖥️ ${esc(nomeDe(p))}</h2><button aria-label="Fechar">×</button>
     </form>
     ${reg.melhor ? `<p style="margin:8px 0 0"><span class="preco">${brl(reg.melhor.preco)}</span> na ${esc(nomeLoja(reg.melhor.loja))}<br>
       ${c.nivel ? `<span class="selo ${c.nivel}">${NIVEL[c.nivel]}</span>` : ''}
@@ -153,7 +154,7 @@ async function abrirDetalhe(id) {
     <label>Nome <input id="det-nome" value="${esc(p.nome || reg.nomeSugerido || '')}"></label>
     <label>Categoria <select id="det-cat" style="display:block;width:100%;margin-top:4px">
       <option value="">—</option>${CATEGORIAS.map((c) => `<option ${p.categoria === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-    <div class="linha" style="margin-top:8px">
+    <div class="linha" style="margin:8px 12px 0">
       <select id="det-montagem"><option value="">Adicionar à montagem…</option>
         ${estado.montagens.map((m) => `<option value="${m.id}" ${m.itens.some((i) => i.produtoId === id) ? 'disabled' : ''}>${esc(m.nome)}${m.itens.some((i) => i.produtoId === id) ? ' (já está)' : ''}</option>`).join('')}</select>
       <button id="det-add-montagem" class="secundario">Adicionar</button>
@@ -243,7 +244,7 @@ function desenharMontagens() {
   el.innerHTML = estado.montagens.map((m) => {
     const c = calcularMontagem(m);
     return `<article class="cartao" data-montagem="${m.id}" tabindex="0" style="cursor:pointer">
-      <h3 style="margin:0 0 4px">${esc(m.nome)}</h3>
+      <h3 style="margin:0 24px 4px 0">💾 ${esc(m.nome)}</h3>
       <div class="montagem-total">${brl(c.total)}</div>
       <div class="loja-min">${c.itens.length} peça(s)${c.semPreco ? ` · ${c.semPreco} sem preço ainda` : ''}</div>
       ${c.porLoja[0] ? `<p class="resumo-lojas">Tudo numa loja só: ${esc(nomeLoja(c.porLoja[0].loja))} ${brl(c.porLoja[0].soma)}</p>` : ''}
@@ -294,26 +295,26 @@ async function abrirMontagem(mid) {
   const c = calcularMontagem(m);
   const foraDaMontagem = estado.produtos.filter((p) => !m.itens.some((i) => i.produtoId === p.id));
   dlg.innerHTML = `
-    <form method="dialog" style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-      <h2 style="margin:0">${esc(m.nome)}</h2><button class="secundario" aria-label="Fechar">✕</button>
+    <form method="dialog">
+      <h2>💾 ${esc(m.nome)}</h2><button aria-label="Fechar">×</button>
     </form>
-    <div class="montagem-total" style="margin-top:6px">${brl(c.total)}</div>
-    <div class="loja-min">somando a loja mais barata de cada peça${c.semPreco ? ` · ${c.semPreco} peça(s) ainda sem preço` : ''}</div>
-    ${c.porLoja.length ? `<p class="resumo-lojas">Comprando tudo numa loja só: ${c.porLoja.map((x) => `${esc(nomeLoja(x.loja))} ${brl(x.soma)}`).join(' · ')}</p>` : ''}
+    <div class="montagem-total" style="margin:12px 12px 0">${brl(c.total)}</div>
+    <div class="loja-min" style="margin:0 12px">somando a loja mais barata de cada peça${c.semPreco ? ` · ${c.semPreco} peça(s) ainda sem preço` : ''}</div>
+    ${c.porLoja.length ? `<p class="resumo-lojas" style="margin:4px 12px 0">Comprando tudo numa loja só: ${c.porLoja.map((x) => `${esc(nomeLoja(x.loja))} ${brl(x.soma)}`).join(' · ')}</p>` : ''}
     <div class="grafico" id="graf-montagem"><p class="dica">Carregando histórico…</p></div>
     <table class="tabela">
       <thead><tr><th>Peça</th><th>Qtd</th><th class="num">Preço</th><th></th></tr></thead>
       <tbody>${c.itens.map((i) => `<tr>
-        <td>${i.produto.categoria ? `<span class="categoria">${esc(i.produto.categoria)}</span>` : ''}<a href="#" data-produto="${i.produtoId}">${esc(nomeDe(i.produto))}</a>
+        <td>${i.produto.categoria ? `<span class="categoria">${ICONE_CAT[i.produto.categoria] || ''} ${esc(i.produto.categoria)}</span>` : ''}<a href="#" data-produto="${i.produtoId}">${esc(nomeDe(i.produto))}</a>
           <span class="obs">${i.resumo.melhor ? `na ${esc(nomeLoja(i.resumo.melhor.loja))}` : 'sem preço ainda'}${i.resumo.nivel && NIVEL[i.resumo.nivel] ? ` · ${NIVEL[i.resumo.nivel]}` : ''}</span></td>
         <td><input type="number" min="1" max="16" value="${i.qtd}" data-qtd="${i.produtoId}" aria-label="Quantidade"></td>
         <td class="num">${brl(i.preco != null ? i.preco * i.qtd : null)}</td>
         <td><button class="perigo" data-tirar="${i.produtoId}" aria-label="Tirar da montagem">✕</button></td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="2">Total</td><td class="num">${brl(c.total)}</td><td></td></tr></tfoot>
     </table>
-    ${foraDaMontagem.length ? `<div class="linha"><select id="mont-add"><option value="">Adicionar peça da lista…</option>
+    ${foraDaMontagem.length ? `<div class="linha" style="margin:0 12px"><select id="mont-add"><option value="">Adicionar peça da lista…</option>
       ${foraDaMontagem.map((p) => `<option value="${p.id}">${esc((p.categoria ? p.categoria + ' · ' : '') + nomeDe(p)).slice(0, 80)}</option>`).join('')}</select>
-      <button id="mont-add-btn" class="secundario">Adicionar</button></div>` : '<p class="dica">Para adicionar mais peças, cole os links na aba Lista primeiro.</p>'}
+      <button id="mont-add-btn" class="secundario">Adicionar</button></div>` : '<p class="dica" style="margin:0 12px">Para adicionar mais peças, cole os links na aba Lista primeiro.</p>'}
     <div class="acoes">
       <button id="mont-renomear" class="secundario">Renomear</button>
       <button id="mont-apagar" class="perigo">Apagar montagem</button>

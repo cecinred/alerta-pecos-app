@@ -4,15 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Alerta de Preços</title>
-  <meta name="theme-color" content="#257de0">
+  <meta name="theme-color" content="#ff3fbf">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=VT323&family=Nunito:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
   <header class="topo">
-    <h1>💸 Alerta de Preços</h1>
+    <div class="barra-titulo">
+      <h1><span aria-hidden="true">🖥️</span> Alerta de Preços</h1>
+      <span class="botoes-janela" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span>
+    </div>
     <nav>
       <button data-aba="lista" class="ativa">Lista</button>
       <button data-aba="montagens">Montagens</button>
@@ -23,8 +29,10 @@
 
   <main>
     <section id="aba-lista">
-      <form id="form-novo" class="cartao">
-        <label for="novo-link">Cole o link de um produto</label>
+      <form id="form-novo" class="janela">
+        <div class="barra">📁 Novo produto<span class="botoes-janela" aria-hidden="true"><i>_</i><i>×</i></span></div>
+        <div class="conteudo">
+        <label for="novo-link">Cole o link de um produto:</label>
         <div class="linha">
           <input id="novo-link" type="url" placeholder="https://www.kabum.com.br/produto/…" required>
           <button type="submit">Adicionar</button>
@@ -34,19 +42,23 @@
           <select id="novo-grupo"><option value="">— produto novo —</option></select>
         </div>
         <p class="dica">Para comparar lojas, adicione o mesmo produto de outra loja e escolha ele em "Juntar com".</p>
+      </div>
       </form>
       <div id="status-lojas" class="lojas-status"></div>
       <div id="lista"></div>
     </section>
 
     <section id="aba-montagens" hidden>
-      <form id="form-montagem" class="cartao">
+      <form id="form-montagem" class="janela">
+        <div class="barra">💾 Montagens<span class="botoes-janela" aria-hidden="true"><i>_</i><i>×</i></span></div>
+        <div class="conteudo">
         <label for="nova-montagem">Nova montagem</label>
         <div class="linha">
           <input id="nova-montagem" placeholder="Ex.: PC gamer 2027" required>
           <button type="submit">Criar</button>
         </div>
         <p class="dica">Junte peças da sua lista e veja o preço total, sempre somando a loja mais barata de cada peça.</p>
+      </div>
       </form>
       <div id="montagens"></div>
     </section>
@@ -56,18 +68,22 @@
     </section>
 
     <section id="aba-ajustes" hidden>
-      <form id="form-ajustes" class="cartao">
-        <h2>Conexão com o GitHub</h2>
+      <form id="form-ajustes" class="janela">
+        <div class="barra">⚙️ Conexão com o GitHub<span class="botoes-janela" aria-hidden="true"><i>_</i><i>×</i></span></div>
+        <div class="conteudo">
         <label>Usuário/repositório <input id="cfg-repo" value="cecinred/alerta-precos" required></label>
         <label>Token de acesso <input id="cfg-token" type="password" autocomplete="off" required></label>
         <p class="dica">O token fica salvo só neste aparelho. Veja no LEIAME como criar um.</p>
         <button type="submit">Salvar</button>
+      </div>
       </form>
-      <div class="cartao">
-        <h2>Notificações</h2>
+      <div class="janela">
+        <div class="barra">🔔 Notificações<span class="botoes-janela" aria-hidden="true"><i>_</i><i>×</i></span></div>
+        <div class="conteudo">
         <p id="push-status" class="dica">…</p>
         <button id="btn-push">Ativar notificações neste aparelho</button>
         <p class="dica">No iPhone, primeiro adicione o app à Tela de Início (Compartilhar → Adicionar à Tela de Início).</p>
+        </div>
       </div>
     </section>
   </main>
