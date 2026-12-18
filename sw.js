@@ -1,5 +1,5 @@
 // Service worker: deixa o app abrir offline e mostra as notificações de queda de preço.
-const CACHE = 'alerta-precos-v9';
+const CACHE = 'alerta-precos-v10';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'app.js', 'github.js', 'grafico.js', 'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS))); self.skipWaiting(); });
@@ -11,7 +11,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; })
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request)));
 });
 
