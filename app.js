@@ -105,12 +105,28 @@ const lojaPorHost = (url) => { try { const h = new URL(url).hostname; return /pi
 const numBR = (v) => { const s = String(v || '').replace(/[^\d,.]/g, ''); if (!s) return null; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
 const fmtCampo = (n) => n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Um link some da janela depois de atualizado; volta a aparecer depois de 20 horas.
+const PRAZO_MAO_MS = 20 * 3600e3;
+const salvosAgora = () => JSON.parse(localStorage.getItem('salvosMao') || '{}');
+function emDia(x) {
+  const t = Math.max(Date.parse(x.l.ultimaLeitura || 0) || 0, salvosAgora()[x.url] || 0);
+  return Date.now() - t < PRAZO_MAO_MS;
+}
+let mostrarTodosMao = false;
+
 function desenharChecarMao() {
   const el = $('#checar-mao');
-  const itens = linksAMao();
-  if (!itens.length) { el.innerHTML = ''; return; }
+  const todos = linksAMao();
+  if (!todos.length) { el.innerHTML = ''; return; }
+  const itens = mostrarTodosMao ? todos : todos.filter((x) => !emDia(x));
+  if (!itens.length) {
+    el.innerHTML = `<div class="janela janela-min"><div class="barra">Checar à mão: tudo em dia
+      <span class="botoes-janela"><button type="button" class="mini" id="mao-mostrar" aria-label="Mostrar">□</button></span></div></div>`;
+    $('#mao-mostrar').onclick = () => { mostrarTodosMao = true; desenharChecarMao(); };
+    return;
+  }
   el.innerHTML = `<div class="janela" id="janela-mao">
-    <div class="barra">Checar à mão (${itens.length})<span class="botoes-janela" aria-hidden="true"><i>_</i><i>×</i></span></div>
+    <div class="barra">Checar à mão (${itens.length})<span class="botoes-janela"><button type="button" class="mini" id="mao-min" aria-label="Minimizar">_</button></span></div>
     <div class="conteudo">
       <p class="dica" style="margin:0 0 10px">Estas lojas não deixam a leitura automática. Abra o link, veja o preço e preencha aqui.</p>
       ${itens.map((x, k) => `<div class="item-mao" data-k="${k}">
@@ -127,6 +143,7 @@ function desenharChecarMao() {
         </div>
       </div>`).join('')}
     </div></div>`;
+  $('#mao-min').onclick = () => { mostrarTodosMao = false; localStorage.setItem('salvosMao', JSON.stringify({ ...salvosAgora(), ...Object.fromEntries(itens.map((x) => [x.url, Date.now()])) })); desenharChecarMao(); };
   el.querySelectorAll('.item-mao').forEach((div) => {
     const x = itens[+div.dataset.k];
     $('[data-salvar-mao]', div).onclick = async (ev) => {
@@ -142,7 +159,9 @@ function desenharChecarMao() {
         }, 'Preço preenchido à mão');
         await checarAgora('', true).catch(() => {});
         aviso('Salvo! O histórico e os alertas atualizam em 1 ou 2 minutos.');
-        div.style.opacity = .5;
+        localStorage.setItem('salvosMao', JSON.stringify({ ...salvosAgora(), [x.url]: Date.now() }));
+        mostrarTodosMao = false;
+        desenharChecarMao();
       } catch (e) { aviso(e.message); ev.target.disabled = false; }
     };
   });
