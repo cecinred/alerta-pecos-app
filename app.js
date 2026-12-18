@@ -115,7 +115,6 @@ function desenharChecarMao() {
       <p class="dica" style="margin:0 0 10px">Estas lojas não deixam a leitura automática. Abra o link, veja o preço e preencha aqui.</p>
       ${itens.map((x, k) => `<div class="item-mao" data-k="${k}">
         <div class="item-mao-topo"><b>${esc(nomeLoja(x.loja))}</b> · ${esc(nomeDe(x.p))}
-          <a class="link-direto" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>
           <span class="obs">${x.l.preco ? `atual ${brl(x.l.preco)} · ` : ''}atualizado ${quandoFoi(estado.resumo[x.p.id]?.atualizadoEm && x.l.preco ? estado.resumo[x.p.id].atualizadoEm : null)}</span></div>
         <div class="linha item-mao-campos">
           <a class="botao-link" href="${esc(x.url)}" target="_blank" rel="noopener">Abrir página</a>
