@@ -58,8 +58,9 @@ function desenhar() {
     estado.produtos.map((p) => `<option value="${p.id}">${esc(nomeDe(p)).slice(0, 60)}</option>`).join('');
 
   $('#status-lojas').innerHTML = Object.entries(estado.lojas).map(([id, e]) =>
-    `<span title="${e.modo === 'pc' ? 'A nuvem foi bloqueada; checando pelo PC. A nuvem tenta de novo sozinha.' : 'Checando pela nuvem'}">${esc(nomeLoja(id))}: ${e.modo === 'pc' ? 'PC' : 'nuvem'}</span>`).join('');
+    `<span title="${e.modo === 'pc' ? 'A loja bloqueia a nuvem; preencha os preços à mão. A nuvem tenta de novo a cada 12 horas.' : 'Checando sozinho pela nuvem'}">${esc(nomeLoja(id))}: ${e.modo !== 'pc' ? 'automático' : LOJAS_A_MAO.includes(id) ? 'à mão' : 'bloqueada'}</span>`).join('');
 
+  desenharChecarMao();
   const lista = $('#lista');
   if (!estado.produtos.length) { lista.innerHTML = '<p class="vazio">Nenhum produto ainda. Cole um link acima.</p>'; return; }
   const ordem = { abaixo: 0, media: 1, novo: 2, acima: 3, 'sem-preco': 4 };
@@ -68,7 +69,7 @@ function desenhar() {
   lista.innerHTML = prods.map((p) => {
     const r = estado.resumo[p.id] || {};
     const nivel = r.nivel || (r.melhor ? 'novo' : null);
-    const lojas = (r.links || []).map((l) => `${esc(nomeLoja(l.loja))} ${l.preco ? brl(l.preco) : estado.lojas[l.loja]?.modo === 'pc' ? 'aguardando PC' : (l.erro ? 'erro' : '…')}${l.confiavel === false ? ' (não confiável)' : ''}`).join(' · ');
+    const lojas = (r.links || []).map((l) => `${esc(nomeLoja(l.loja))} ${l.preco ? brl(l.preco) : LOJAS_A_MAO.includes(l.loja) && estado.lojas[l.loja]?.modo === 'pc' ? 'preencher à mão' : (l.erro ? 'erro' : '…')}${l.confiavel === false ? ' (não confiável)' : ''}`).join(' · ');
     return `<article class="cartao produto" data-id="${p.id}" tabindex="0">
       ${r.imagem ? `<img src="${esc(r.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="sem-img">sem foto</div>'}
       <div>
@@ -83,6 +84,67 @@ function desenhar() {
   lista.querySelectorAll('.produto').forEach((el) => {
     el.addEventListener('click', () => abrirDetalhe(el.dataset.id));
     el.addEventListener('keydown', (e) => e.key === 'Enter' && abrirDetalhe(el.dataset.id));
+  });
+}
+
+// ---------- Checar à mão (lojas que bloqueiam a leitura automática) ----------
+const LOJAS_A_MAO = ['pichau']; // só a Pichau é preenchida à mão
+function linksAMao() {
+  const out = [];
+  for (const p of estado.produtos) {
+    if (p.pausado) continue;
+    for (const { url } of p.links) {
+      const l = (estado.resumo[p.id]?.links || []).find((x) => x.url === url) || {};
+      const loja = l.loja || lojaPorHost(url);
+      if (LOJAS_A_MAO.includes(loja) && estado.lojas[loja]?.modo === 'pc') out.push({ p, url, loja, l });
+    }
+  }
+  return out;
+}
+const lojaPorHost = (url) => { try { const h = new URL(url).hostname; return /pichau/.test(h) ? 'pichau' : /kabum/.test(h) ? 'kabum' : /amazon/.test(h) ? 'amazon' : /mercadoli/.test(h) ? 'mercadolivre' : /shopee/.test(h) ? 'shopee' : 'outra:' + h.replace(/^www\./, ''); } catch { return ''; } };
+const numBR = (v) => { const s = String(v || '').replace(/[^\d,.]/g, ''); if (!s) return null; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+const fmtCampo = (n) => n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function desenharChecarMao() {
+  const el = $('#checar-mao');
+  const itens = linksAMao();
+  if (!itens.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="janela" id="janela-mao">
+    <div class="barra">Checar à mão (${itens.length})<span class="botoes-janela" aria-hidden="true"><i>_</i><i>×</i></span></div>
+    <div class="conteudo">
+      <p class="dica" style="margin:0 0 10px">Estas lojas não deixam a leitura automática. Abra o link, veja o preço e preencha aqui.</p>
+      ${itens.map((x, k) => `<div class="item-mao" data-k="${k}">
+        <div class="item-mao-topo"><b>${esc(nomeLoja(x.loja))}</b> · ${esc(nomeDe(x.p))}
+          <span class="obs">${x.l.preco ? `atual ${brl(x.l.preco)} · ` : ''}atualizado ${quandoFoi(estado.resumo[x.p.id]?.atualizadoEm && x.l.preco ? estado.resumo[x.p.id].atualizadoEm : null)}</span></div>
+        <div class="linha item-mao-campos">
+          <a class="botao-link" href="${esc(x.url)}" target="_blank" rel="noopener">Abrir</a>
+          <label>À vista <input inputmode="decimal" data-avista placeholder="0,00" value="${fmtCampo(x.l.preco)}"></label>
+          <label>A prazo <input inputmode="decimal" data-prazo placeholder="0,00"></label>
+        </div>
+        <div class="linha" style="margin-top:6px">
+          <label class="check"><input type="checkbox" data-esgotado> Sem estoque</label>
+          <button type="button" data-salvar-mao>Salvar</button>
+        </div>
+      </div>`).join('')}
+    </div></div>`;
+  el.querySelectorAll('.item-mao').forEach((div) => {
+    const x = itens[+div.dataset.k];
+    $('[data-salvar-mao]', div).onclick = async (ev) => {
+      const esgotado = $('[data-esgotado]', div).checked;
+      const preco = numBR($('[data-avista]', div).value);
+      const precoParcelado = numBR($('[data-prazo]', div).value);
+      if (!esgotado && !preco) return aviso('Preencha o preço à vista (ou marque "Sem estoque").');
+      ev.target.disabled = true;
+      try {
+        await alterarArquivo('manual.json', [], (fila) => {
+          (fila ||= []).push({ id: novoId(), produtoId: x.p.id, url: x.url, preco: esgotado ? null : preco, precoParcelado: esgotado ? null : precoParcelado, disponivel: !esgotado, quando: new Date().toISOString() });
+          return fila;
+        }, 'Preço preenchido à mão');
+        await checarAgora('', true).catch(() => {});
+        aviso('Salvo! O histórico e os alertas atualizam em 1 ou 2 minutos.');
+        div.style.opacity = .5;
+      } catch (e) { aviso(e.message); ev.target.disabled = false; }
+    };
   });
 }
 
@@ -134,8 +196,8 @@ async function abrirDetalhe(id) {
     if (l.lojaOficial) obs.push('loja oficial');
     if (l.reputacao) obs.push(l.reputacao);
     if (l.vendedor && !['Kabum', 'Pichau'].includes(l.vendedor)) obs.push('vendido por ' + l.vendedor);
-    if (l.erro) obs.push(estado.lojas[l.loja]?.modo === 'pc' ? 'a loja bloqueou a nuvem; quem lê agora é o seu PC' : 'erro: ' + l.erro);
-    obs.push(`checado ${quandoFoi(l.ultimaLeitura || l.ultimaTentativa)}${l.origem === 'pc' ? ' pelo PC' : ''}`);
+    if (l.erro) obs.push(LOJAS_A_MAO.includes(l.loja) && estado.lojas[l.loja]?.modo === 'pc' ? 'a loja bloqueia a leitura automática; preencha à mão na lista' : 'erro: ' + l.erro);
+    obs.push(`atualizado ${quandoFoi(l.ultimaLeitura || l.ultimaTentativa)}${l.origem === 'manual' ? ' à mão' : l.origem === 'pc' ? ' pelo PC' : ''}`);
     return `<tr class="${melhor ? 'melhor' : ''}">
       <td><a href="${esc(url)}" target="_blank" rel="noopener">${esc(nomeLoja(l.loja || lojaDoHost(url)))}</a>${melhor ? ' <b class="tag">mais barato</b>' : ''}<span class="obs">${esc(obs.join(' · '))}</span></td>
       <td class="num">${brl(l.preco)}${l.precoParcelado ? `<span class="obs">${brl(l.precoParcelado)} a prazo</span>` : ''}</td>
@@ -417,5 +479,6 @@ $('#btn-push').addEventListener('click', async () => {
 // ---------- Início ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(statusPush).catch(() => {});
 const abrir = new URLSearchParams(location.search).get('produto');
-carregar().then(() => { if (abrir && estado.produtos.some((p) => p.id === abrir)) abrirDetalhe(abrir); });
+const irParaChecar = new URLSearchParams(location.search).has('checar');
+carregar().then(() => { if (irParaChecar) $('#janela-mao')?.scrollIntoView({ behavior: 'smooth' }); if (abrir && estado.produtos.some((p) => p.id === abrir)) abrirDetalhe(abrir); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });

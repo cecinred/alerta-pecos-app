@@ -66,9 +66,9 @@ export async function alterarArquivo(caminho, padrao, mudar, mensagem) {
 }
 
 /** Pede para a nuvem checar agora (um produto, ou todos). */
-export function checarAgora(produtoId = '') {
+export function checarAgora(produtoId = '', manual = false) {
   return chamar('/actions/workflows/checar.yml/dispatches', {
-    method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { produto: produtoId } }),
+    method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { produto: produtoId, manual: manual ? 'sim' : '' } }),
   });
 }
 
